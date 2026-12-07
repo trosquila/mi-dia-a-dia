@@ -2,6 +2,18 @@
 
 PWA personal para el día a día de alguien que estudia y trabaja: tareas, horario, estudio, finanzas y notas en una sola app. **Local-first**: no hay backend, no hay cuenta, no hay telemetría. Todo vive en IndexedDB en tu dispositivo.
 
+**Demo:** https://mi-dia-a-dia-five.vercel.app · **Código:** https://github.com/trosquila/mi-dia-a-dia
+
+![Dashboard](docs/screenshots/dashboard.png)
+
+| Tareas | Finanzas |
+|---|---|
+| ![Tareas](docs/screenshots/tareas.png) | ![Finanzas](docs/screenshots/finanzas.png) |
+
+| Métricas | Estudio |
+|---|---|
+| ![Métricas](docs/screenshots/metricas.png) | ![Estudio](docs/screenshots/estudio.png) |
+
 ## Por qué así
 
 - **Sin backend en la fase 1.** Los datos personales se quedan en el móvil/PC. Cero coste de infraestructura y cero superficie de ataque: no hay API propia que vulnerar, ni base de datos remota que filtrar.
@@ -72,11 +84,10 @@ Los precios se guardan en IndexedDB con un TTL de 15 minutos. Si no hay red o fa
 ## Desplegar en Vercel
 
 ```bash
-npm i -g vercel
-vercel --prod
+npx vercel --prod
 ```
 
-No hace falta ninguna variable de entorno: no hay backend.
+No hace falta ninguna variable de entorno: no hay backend. El proyecto ya está desplegado en https://mi-dia-a-dia-five.vercel.app.
 
 ## Roadmap
 
