@@ -63,7 +63,7 @@ def summary() -> None:
     primera = sum(1 for r in rows if r["gate_primera"].lower() in ("si", "sí", "true", "1"))
     print(f"entregas: {len(rows)}")
     print(f"minutos del padre: {minutos:.0f} (media {minutos / len(rows):.1f})")
-    print(f"coste: {usd:.2f} USD (media {usd / len(rows):.3f})")
+    print(f"coste: {usd:.4f} USD (media {usd / len(rows):.5f})")
     print(f"gate a la primera: {primera}/{len(rows)} ({100 * primera / len(rows):.0f}%)")
     print("con 10 entregas esto ya sirve para decidir; con menos, es anécdota")
 

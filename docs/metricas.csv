@@ -1,2 +1,4 @@
 fecha,funcionalidad,minutos_padre,usd,gate_primera,reintentos,notas
 2026-12-07,histórico de precios,30.0,0.0000,si,1,3 hijos gratis
+2026-12-07,bench: función + 6 tests — ruta free,0.4,0.0000,si,0,"33s, 7 llamadas, 15.2k tok entrada"
+2026-12-07,bench: función + 6 tests — ruta pago,0.2,0.0003,si,0,"12s, 5 llamadas, 1.8k tok entrada"
