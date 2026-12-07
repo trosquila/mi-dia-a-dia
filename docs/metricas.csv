@@ -3,3 +3,4 @@ fecha,funcionalidad,minutos_padre,usd,gate_primera,reintentos,notas
 2026-12-07,bench: función + 6 tests — ruta free,0.4,0.0000,si,0,"33s, 7 llamadas, 15.2k tok entrada"
 2026-12-07,bench: función + 6 tests — ruta pago,0.2,0.0003,si,0,"12s, 5 llamadas, 1.8k tok entrada"
 2026-12-07,bench: formatear_euros — ruta free (lightning),0.3,0.0000,si,0,"32s, 6 llamadas, 23.5k tok entrada, gate PASS"
+2026-12-07,esquema Postgres (12 tablas) — hijo gratis,40.0,0.0000,no,1,"1 write_file, omite task_subtask.done; mi test no lo detectaba"
