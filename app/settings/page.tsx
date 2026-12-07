@@ -106,8 +106,9 @@ export default function SettingsPage() {
             />
           </Field>
           <p className="text-xs text-neutral-500 dark:text-neutral-400">
-            Las claves se guardan solo en este navegador (localStorage) y nunca se envían a ningún servidor propio. Las
-            criptomonedas no necesitan clave (CoinGecko).
+            Las claves se guardan <strong>solo en este navegador</strong> (localStorage) y viajan al proveedor en cada
+            consulta. Al no haber backend, cualquier script servido por esta web podría leerlas: no uses una clave con
+            permisos ni facturación que no puedas rotar. Las criptomonedas no necesitan clave (CoinGecko).
           </p>
         </div>
       </Card>
