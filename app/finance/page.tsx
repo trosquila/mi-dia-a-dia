@@ -1,12 +1,18 @@
 'use client'
 
+import dynamic from 'next/dynamic'
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, nowISO, uid, type AssetType, type Holding, type Transaction } from '@/lib/db'
-import { getPrice } from '@/lib/prices'
+import { getPrice, getHistory } from '@/lib/prices'
 import { Button, Card, CardTitle, Empty, Field, Input, Modal, PageHeader, Select } from '@/components/ui'
 import { fmtDate, fmtMoney, startOfMonth } from '@/lib/format'
 import { useSettings } from '@/store/settings'
+
+const SimulationChart = dynamic(() => import('@/components/charts').then((m) => m.SimulationChart), {
+  ssr: false,
+  loading: () => <p className="py-6 text-center text-sm text-neutral-400">Cargando gráfico…</p>,
+})
 
 const CATEGORIES = ['Alimentación', 'Transporte', 'Vivienda', 'Estudios', 'Ocio', 'Salud', 'Suscripciones', 'Nómina', 'Otros']
 
@@ -24,7 +30,10 @@ export default function FinancePage() {
   const [txOpen, setTxOpen] = useState(false)
   const [holdOpen, setHoldOpen] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [guardando, setGuardando] = useState(false)
   const [note, setNote] = useState('')
+  const [historial, setHistorial] = useState<{ date: string; real: number; sim: number }[]>([])
+  const [cargandoHist, setCargandoHist] = useState(false)
 
   // --- movimientos ---
   const month = startOfMonth()
@@ -61,46 +70,60 @@ export default function FinancePage() {
 
   const saveHolding = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
+    if (guardando) return // doble clic = dos posiciones idénticas
     const f = new FormData(e.currentTarget)
     const symbol = String(f.get('symbol') || '').trim().toUpperCase()
     const quantity = Number(f.get('quantity'))
     const avgBuyPrice = Number(f.get('avgBuyPrice'))
     if (!symbol || !Number.isFinite(quantity) || quantity <= 0) return
     const assetType = String(f.get('assetType') || 'stock') as AssetType
-    await db.holdings.add({ id: uid(), symbol, assetType, quantity, avgBuyPrice: avgBuyPrice || 0 })
 
-    // simulación paralela desde el mismo momento si el usuario la pide
-    if (f.get('alsoSimulate')) {
-      const initial = price(symbol) ?? avgBuyPrice
-      if (initial > 0) {
-        await db.simulatedHoldings.add({
-          id: uid(),
-          symbol,
-          quantity,
-          initialPrice: initial,
-          startedAt: nowISO(),
-        })
+    setGuardando(true)
+    try {
+      await db.holdings.add({ id: uid(), symbol, assetType, quantity, avgBuyPrice: avgBuyPrice || 0 })
+
+      // simulación paralela desde el mismo momento si el usuario la pide
+      if (f.get('alsoSimulate')) {
+        const initial = price(symbol) ?? avgBuyPrice
+        if (initial > 0) {
+          await db.simulatedHoldings.add({
+            id: uid(),
+            symbol,
+            quantity,
+            initialPrice: initial,
+            startedAt: nowISO(),
+          })
+        }
       }
+      setHoldOpen(false)
+    } catch {
+      setNote('No se pudo guardar la posición. Revisa que el símbolo no exista ya.')
+    } finally {
+      setGuardando(false)
     }
-    setHoldOpen(false)
   }
 
   const refreshPrices = async () => {
     setBusy(true)
     setNote('')
-    const symbols = new Map<string, AssetType>()
-    for (const h of holdings ?? []) symbols.set(h.symbol.toUpperCase(), h.assetType)
-    for (const s of sims ?? []) {
-      const key = s.symbol.toUpperCase()
-      if (!symbols.has(key)) symbols.set(key, holdings?.find((h) => h.symbol.toUpperCase() === key)?.assetType ?? 'crypto')
+    try {
+      const symbols = new Map<string, AssetType>()
+      for (const h of holdings ?? []) symbols.set(h.symbol.toUpperCase(), h.assetType)
+      for (const s of sims ?? []) {
+        const key = s.symbol.toUpperCase()
+        if (!symbols.has(key)) symbols.set(key, holdings?.find((h) => h.symbol.toUpperCase() === key)?.assetType ?? 'crypto')
+      }
+      let ok = 0
+      for (const [symbol, assetType] of symbols) {
+        const p = await getPrice(symbol, assetType, finnhubKey)
+        if (p != null) ok++
+      }
+      setNote(`${ok}/${symbols.size} precios actualizados${finnhubKey ? '' : ' · sin clave Finnhub solo se actualizan criptos'}`)
+    } catch {
+      setNote('No se pudieron actualizar los precios; se muestran los últimos guardados.')
+    } finally {
+      setBusy(false)
     }
-    let ok = 0
-    for (const [symbol, assetType] of symbols) {
-      const p = await getPrice(symbol, assetType, finnhubKey)
-      if (p != null) ok++
-    }
-    setBusy(false)
-    setNote(`${ok}/${symbols.size} precios actualizados${finnhubKey ? '' : ' · sin clave Finnhub solo se actualizan criptos'}`)
   }
 
   const realRows = (holdings ?? []).map((h: Holding) => {
@@ -119,6 +142,27 @@ export default function FinancePage() {
 
   const realTotal = realRows.reduce((s, r) => s + r.value, 0)
   const simTotal = simRows.reduce((s, r) => s + r.value, 0)
+
+  const cargarHistorial = async () => {
+    const sim = simRows[0]
+    if (!sim) {
+      setHistorial([])
+      return
+    }
+    setCargandoHist(true)
+    try {
+      const assetType = (holdings ?? []).find((h) => h.symbol.toUpperCase() === sim.symbol.toUpperCase())?.assetType ?? 'crypto'
+      const puntos = await getHistory(sim.symbol, assetType, 30)
+      const filas = puntos.map((punto) => ({
+        date: punto.date.slice(0, 10),
+        real: Math.round(sim.quantity * sim.initialPrice * 100) / 100,
+        sim: Math.round(sim.quantity * punto.price * 100) / 100,
+      }))
+      setHistorial(filas)
+    } finally {
+      setCargandoHist(false)
+    }
+  }
 
   return (
     <div className="space-y-3">
@@ -314,6 +358,26 @@ export default function FinancePage() {
             </ul>
           </Card>
 
+          <Card>
+            <CardTitle
+              action={
+                <Button variant="ghost" onClick={cargarHistorial} disabled={cargandoHist || simRows.length === 0}>
+                  {cargandoHist ? 'Cargando…' : 'Ver histórico'}
+                </Button>
+              }
+            >
+              Evolución real vs simulado · 30 días
+            </CardTitle>
+            {simRows.length === 0 ? (
+              <Empty>Sin simulaciones todavía.</Empty>
+            ) : (
+              <SimulationChart data={historial} />
+            )}
+            <p className="mt-2 text-[11px] text-neutral-500 dark:text-neutral-400">
+              Línea gris: coste de compra. Línea azul: valor con el precio de cada día. Cripto con histórico real de CoinGecko; acciones, con lo que la app va registrando.
+            </p>
+          </Card>
+
           {(holdings ?? []).length > 0 && (
             <Card>
               <CardTitle>Posiciones</CardTitle>
@@ -395,8 +459,8 @@ export default function FinancePage() {
             <input type="checkbox" name="alsoSimulate" defaultChecked className="h-4 w-4 accent-blue-600" />
             Crear simulación con el precio actual
           </label>
-          <Button type="submit" className="w-full">
-            Guardar
+          <Button type="submit" className="w-full" disabled={guardando}>
+            {guardando ? 'Guardando…' : 'Guardar'}
           </Button>
         </form>
       </Modal>

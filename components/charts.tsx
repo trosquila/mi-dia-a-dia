@@ -47,3 +47,22 @@ export function BalanceChart({ data }: { data: { day: string; saldo: number }[] 
     </ResponsiveContainer>
   )
 }
+
+export function SimulationChart({ data }: { data: { date: string; real: number; sim: number }[] }) {
+  if (data.length === 0) {
+    return <p className="py-6 text-center text-sm text-neutral-400">Sin histórico todavía</p>
+  }
+
+  return (
+    <ResponsiveContainer width="100%" height={180}>
+      <LineChart data={data}>
+        <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
+        <XAxis dataKey="date" tick={axis} minTickGap={24} />
+        <YAxis tick={axis} width={48} />
+        <Tooltip />
+        <Line type="monotone" dataKey="real" stroke="#a3a3a3" strokeDasharray="4 4" />
+        <Line type="monotone" dataKey="sim" stroke="#2563eb" strokeWidth={2} dot={false} />
+      </LineChart>
+    </ResponsiveContainer>
+  )
+}
