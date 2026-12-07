@@ -1,5 +1,7 @@
 // Service worker mínimo: cache-first para assets estáticos, network-first para APIs externas.
-const CACHE = 'mi-dia-a-dia-v1'
+// v2: la v1 cacheaba respuestas de APIs externas (con la clave de Finnhub en la URL).
+// Subir el nombre purga las caches viejas en el activate.
+const CACHE = 'mi-dia-a-dia-v2'
 const PRECACHE = ['/', '/tasks', '/schedule', '/study', '/finance', '/notes', '/metrics', '/settings']
 
 self.addEventListener('install', (event) => {
@@ -21,17 +23,11 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return
   const url = new URL(request.url)
 
-  // APIs de precios: red primero, cache como respaldo. El TTL real vive en lib/prices.ts.
+  // APIs de precios: red primero, sin cachear la respuesta. El TTL y la cache real viven en
+  // lib/prices.ts (IndexedDB), y la URL de Finnhub lleva la clave en el query: guardarla en
+  // Cache Storage la dejaría legible para cualquier script del origen.
   if (url.origin !== self.location.origin) {
-    event.respondWith(
-      fetch(request)
-        .then((res) => {
-          const copy = res.clone()
-          caches.open(CACHE).then((c) => c.put(request, copy)).catch(() => {})
-          return res
-        })
-        .catch(() => caches.match(request))
-    )
+    event.respondWith(fetch(request))
     return
   }
 
